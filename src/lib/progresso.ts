@@ -35,9 +35,14 @@ function iniciar() {
   iniciado = true;
   try { feitas = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { feitas = []; }
   atualizar();
-  supabase.auth.getUser().then(({ data }) => sincronizar(data.user));
+  const eraRecovery = window.location.hash.includes("type=recovery");
+  supabase.auth.getUser().then(({ data }) => {
+    void sincronizar(data.user);
+    if (eraRecovery && data.user && window.location.pathname !== "/conta") window.location.assign("/conta?recuperar=1");
+  });
   supabase.auth.onAuthStateChange((evento, sessao) => {
-    if (evento === "SIGNED_IN" && sessao?.user.id !== usuario?.id) void sincronizar(sessao?.user ?? null);
+    if ((evento === "SIGNED_IN" || evento === "PASSWORD_RECOVERY") && sessao?.user.id !== usuario?.id) void sincronizar(sessao?.user ?? null);
+    if (evento === "PASSWORD_RECOVERY" && window.location.pathname !== "/conta") window.location.assign("/conta?recuperar=1");
     if (evento === "SIGNED_OUT") { usuario = null; feitas = []; salvarLocal(); atualizar(); }
   });
 }

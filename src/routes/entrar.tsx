@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { useProgresso } from "@/lib/progresso";
@@ -28,6 +28,15 @@ function Entrar() {
   const [verLogin, setVerLogin] = useState(false);
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [espera, setEspera] = useState(0);
+  const [enviouRec, setEnviouRec] = useState(false);
+  const [codigoRec, setCodigoRec] = useState("");
+
+  useEffect(() => {
+    if (espera <= 0) return;
+    const t = setTimeout(() => setEspera((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [espera]);
 
   if (usuario) {
     return (
@@ -42,9 +51,20 @@ function Entrar() {
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault(); setCarregando(true); setMsg(null);
     if (modo === "recuperar") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/conta` });
-      if (error) setMsg({ tipo: "erro", texto: "Não foi possível enviar o e-mail agora. Aguarde um minuto e tente novamente." });
-      else setMsg({ tipo: "ok", texto: "Link enviado! Abra o e-mail e defina sua nova senha na página Minha conta." });
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+      if (error) {
+        const m = error.message;
+        setMsg({
+          tipo: "erro",
+          texto: /rate|seconds|limit|over_email/i.test(m)
+            ? "Limite temporário de envio de e-mail atingido no servidor. Aguarde alguns minutos ou configure o SMTP próprio."
+            : "Não foi possível enviar o e-mail agora. Confira o endereço e tente novamente.",
+        });
+      } else {
+        setEnviouRec(true);
+        setEspera(60);
+        setMsg({ tipo: "ok", texto: "Solicitação enviada! Confira sua caixa de entrada e a pasta Spam/Promoções. Ao clicar no link, você irá direto para definir a nova senha." });
+      }
     } else if (modo === "entrar") {
       const ate = bloqueadoAte();
       if (ate > Date.now()) {
@@ -129,10 +149,24 @@ function Entrar() {
 
         {modo === "criar" && <CampoSenhaForte valor={senha} onChange={setSenha} />}
 
-        <button disabled={carregando} className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">
-          {carregando ? "Aguarde..." : modo === "entrar" ? "Entrar" : modo === "criar" ? "Criar conta" : "Enviar link de recuperação"}
+        <button disabled={carregando || (modo === "recuperar" && espera > 0)} className="w-full rounded-md bg-primary py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60">
+          {carregando ? "Aguarde..." : modo === "entrar" ? "Entrar" : modo === "criar" ? "Criar conta" : espera > 0 ? `Reenviar em ${espera}s` : enviouRec ? "Reenviar link de recuperação" : "Enviar link de recuperação"}
         </button>
       </form>
+
+      {modo === "recuperar" && enviouRec && (
+        <div className="mt-4 rounded-lg border bg-card p-3 text-xs space-y-2">
+          <p className="text-muted-foreground">Recebeu um código numérico no e-mail em vez de link? Digite abaixo:</p>
+          <div className="flex gap-1.5">
+            <input value={codigoRec} onChange={(e) => setCodigoRec(e.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="Código de 6 dígitos" className="flex-1 rounded-md border bg-background px-2.5 py-1.5 font-mono text-sm" />
+            <button type="button" disabled={codigoRec.length < 6} onClick={async () => {
+              const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: codigoRec, type: "recovery" });
+              if (error) setMsg({ tipo: "erro", texto: "Código inválido ou expirado." });
+              else nav({ to: "/conta" });
+            }} className="rounded-md bg-secondary px-3 py-1.5 font-medium hover:bg-accent disabled:opacity-50">Validar</button>
+          </div>
+        </div>
+      )}
 
       {modo === "criar" && <p className="mt-3 text-xs text-muted-foreground">Ao criar a conta você concorda com a nossa <a href="/privacidade" className="underline">Política de Privacidade</a>.</p>}
       <p className="mt-3 text-xs text-muted-foreground">🔒 Confira se o endereço do site está correto antes de digitar sua senha.</p>

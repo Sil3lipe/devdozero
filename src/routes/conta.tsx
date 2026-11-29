@@ -34,6 +34,11 @@ function Conta() {
   const [msgPerfil, setMsgPerfil] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [msgSenha, setMsgSenha] = useState("");
+  const [modoRec, setModoRec] = useState(false);
+
+  useEffect(() => {
+    if (window.location.search.includes("recuperar=1")) setModoRec(true);
+  }, []);
 
   useEffect(() => {
     if (!usuario) return;
@@ -91,6 +96,13 @@ function Conta() {
       <h1 className="text-4xl font-bold">Minha conta</h1>
       {perfil.nome && <p className="mt-1 text-lg">Olá, {perfil.nome}!</p>}
       <p className="mt-1 text-muted-foreground">{usuario.email}{perfil.telefone ? ` · ${perfil.telefone}` : ""}</p>
+
+      {modoRec && (
+        <div className="mt-6 rounded-lg border border-success bg-success/10 p-4 text-sm">
+          <p className="font-bold">✓ Acesso recuperado com sucesso!</p>
+          <p className="mt-1 text-muted-foreground">Defina sua nova senha no quadro <strong>Definir ou trocar senha</strong> logo abaixo.</p>
+        </div>
+      )}
 
       {suspeitos.length > 0 && (
         <div className="mt-6 rounded-lg border border-destructive bg-destructive/10 p-4 text-sm">
