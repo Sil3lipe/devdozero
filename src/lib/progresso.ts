@@ -1,0 +1,83 @@
+import { useEffect, useSyncExternalStore } from "react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { registrar, registrarLogin } from "@/lib/seguranca";
+
+const KEY = "devdozero:concluidas";
+
+// Loja compartilhada entre todos os componentes
+let feitas: string[] = [];
+let usuario: User | null = null;
+let iniciado = false;
+const ouvintes = new Set<() => void>();
+const emitir = () => ouvintes.forEach((f) => f());
+let snapshot: { feitas: string[]; usuario: User | null } = { feitas, usuario };
+const atualizar = () => { snapshot = { feitas, usuario }; emitir(); };
+
+function salvarLocal() { localStorage.setItem(KEY, JSON.stringify(feitas)); }
+
+async function sincronizar(u: User | null) {
+  usuario = u;
+  if (u) {
+    void registrarLogin(u.id);
+    // envia o progresso local para a conta e carrega o da nuvem
+    const locais = feitas;
+    if (locais.length) await supabase.from("progresso").upsert(locais.map((item_id) => ({ user_id: u.id, item_id })), { ignoreDuplicates: true });
+    const { data } = await supabase.from("progresso").select("item_id").range(0, 9999);
+    feitas = [...new Set([...(data ?? []).map((r) => r.item_id), ...locais])];
+    salvarLocal();
+  }
+  atualizar();
+}
+
+function iniciar() {
+  if (iniciado) return;
+  iniciado = true;
+  try { feitas = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { feitas = []; }
+  atualizar();
+  supabase.auth.getUser().then(({ data }) => sincronizar(data.user));
+  supabase.auth.onAuthStateChange((evento, sessao) => {
+    if (evento === "SIGNED_IN" && sessao?.user.id !== usuario?.id) void sincronizar(sessao?.user ?? null);
+    if (evento === "SIGNED_OUT") { usuario = null; feitas = []; salvarLocal(); atualizar(); }
+  });
+}
+
+export async function sair() {
+  if (usuario) await registrar(usuario.id, "logout");
+  await supabase.auth.signOut();
+}
+
+const vazio = { feitas: [] as string[], usuario: null as User | null };
+
+const diaIso = (d: Date) => `dia-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+export function calcularOfensiva(lista: string[]): number {
+  const dias = new Set(lista.filter((x) => x.startsWith("dia-")));
+  if (!dias.size) return 0;
+  const cursor = new Date();
+  if (!dias.has(diaIso(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let cont = 0;
+  while (dias.has(diaIso(cursor))) {
+    cont++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return cont;
+}
+
+export function useProgresso() {
+  useEffect(iniciar, []);
+  const s = useSyncExternalStore((cb) => { ouvintes.add(cb); return () => ouvintes.delete(cb); }, () => snapshot, () => vazio);
+  const alternar = (id: string) => {
+    const tinha = feitas.includes(id);
+    const hoje = diaIso(new Date());
+    const marcarHoje = !tinha && !id.startsWith("dia-") && !feitas.includes(hoje);
+    feitas = tinha ? feitas.filter((x) => x !== id) : [...feitas, id, ...(marcarHoje ? [hoje] : [])];
+    salvarLocal(); atualizar();
+    if (usuario) {
+      const q = supabase.from("progresso");
+      if (tinha) void q.delete().eq("item_id", id);
+      else void q.upsert([{ user_id: usuario.id, item_id: id }, ...(marcarHoje ? [{ user_id: usuario.id, item_id: hoje }] : [])], { ignoreDuplicates: true });
+    }
+  };
+  return { feitas: s.feitas, usuario: s.usuario, alternar, feita: (id: string) => s.feitas.includes(id), ofensiva: calcularOfensiva(s.feitas) };
+}
