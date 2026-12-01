@@ -71,16 +71,14 @@ function AdminPage() {
       {dados?.status === "negado" && (
         <div className="mt-8 rounded-xl border border-destructive bg-destructive/10 p-5 text-sm">
           <p className="font-bold text-destructive">Acesso restrito ao administrador</p>
-          <p className="mt-1">A conta <strong>{dados.emailUsuario}</strong> não corresponde ao <code>ADMIN_EMAIL</code> configurado no servidor.</p>
+          <p className="mt-1">Esta conta não possui permissão administrativa.</p>
         </div>
       )}
 
-      {(dados?.status === "sem_config" || dados?.status === "sem_service_key") && (
-        <div className="mt-8 rounded-xl border bg-card p-5 text-sm space-y-2">
-          <p className="font-bold">Como ativar sua conta como Admin</p>
-          <p className="text-muted-foreground">Você está conectado como <strong>{dados.emailUsuario}</strong>. Para liberar a listagem global de alunos no servidor, adicione no seu arquivo <code>.env</code> (e nas variáveis do servidor em produção):</p>
-          <pre className="overflow-x-auto rounded-lg bg-code p-3 font-mono text-xs text-code-foreground">{`ADMIN_EMAIL=${dados.emailUsuario}\nSUPABASE_SERVICE_ROLE_KEY=sua_chave_service_role_do_supabase`}</pre>
-          <p className="text-xs text-muted-foreground">No Lovable Cloud, o <code>SUPABASE_SERVICE_ROLE_KEY</code> já existe automaticamente — basta adicionar o secret <code>ADMIN_EMAIL</code>.</p>
+      {dados?.status === "pendente_servidor" && (
+        <div className="mt-8 rounded-xl border bg-card p-5 text-sm">
+          <p className="font-bold">Leitura administrativa pendente</p>
+          <p className="mt-1 text-muted-foreground">Sua permissão de administrador foi validada, mas a chave privada de leitura global ainda não está configurada no ambiente do servidor.</p>
         </div>
       )}
 

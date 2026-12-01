@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 interface Props {
   inicialHtml?: string;
@@ -14,6 +14,7 @@ export function Playground({
   abaInicial = "html",
 }: Props) {
   const uid = useId();
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [aba, setAba] = useState<"html" | "css" | "js">(abaInicial);
   const [html, setHtml] = useState(inicialHtml);
   const [css, setCss] = useState(inicialCss);
@@ -31,7 +32,7 @@ export function Playground({
   console.warn = (...a) => enviar("aviso", a);
   console.error = (...a) => enviar("erro", a);
   window.onerror = (m) => enviar("erro", [m]);
-  try { ${j}\n } catch (e) { enviar("erro", [e && e.message ? e.message : String(e)]); }
+  try { ${j.replace(/<\/script/gi, "<\\/script")}\n } catch (e) { enviar("erro", [e && e.message ? e.message : String(e)]); }
 })();
 <\/script></body></html>`;
 
@@ -47,8 +48,8 @@ export function Playground({
 
   useEffect(() => {
     const ouvir = (e: MessageEvent) => {
-      if (e.data?.source === "devdozero-pg" && e.data?.id === uid) {
-        setLogs((prev) => [...prev.slice(-19), { tipo: e.data.tipo, msg: e.data.msg }]);
+      if (e.source === iframeRef.current?.contentWindow && e.data?.source === "devdozero-pg" && e.data?.id === uid) {
+        setLogs((prev) => [...prev.slice(-19), { tipo: String(e.data.tipo), msg: String(e.data.msg ?? "").slice(0, 500) }]);
       }
     };
     window.addEventListener("message", ouvir);
@@ -91,6 +92,7 @@ export function Playground({
         />
         <div className="flex min-h-56 flex-col bg-white text-black">
           <iframe
+            ref={iframeRef}
             title="Resultado do código"
             sandbox="allow-scripts"
             srcDoc={srcDoc}

@@ -9,6 +9,7 @@ export const excluirConta = createServerFn({ method: "POST" })
     const id = context.userId;
     await supabaseAdmin.from("progresso").delete().eq("user_id", id);
     await supabaseAdmin.from("eventos_seguranca").delete().eq("user_id", id);
+    await supabaseAdmin.auth.admin.signOut(id, "global").catch(() => {});
     const { error } = await supabaseAdmin.auth.admin.deleteUser(id);
     if (error) throw new Error("Não foi possível excluir a conta agora.");
     return { ok: true };

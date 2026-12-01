@@ -160,9 +160,14 @@ function Entrar() {
           <div className="flex gap-1.5">
             <input value={codigoRec} onChange={(e) => setCodigoRec(e.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="Código de 6 dígitos" className="flex-1 rounded-md border bg-background px-2.5 py-1.5 font-mono text-sm" />
             <button type="button" disabled={codigoRec.length < 6} onClick={async () => {
+              const ate = bloqueadoAte();
+              if (ate > Date.now()) {
+                setMsg({ tipo: "erro", texto: `Muitas tentativas. Aguarde ${Math.ceil((ate - Date.now()) / 60000)} min.` });
+                return;
+              }
               const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: codigoRec, type: "recovery" });
-              if (error) setMsg({ tipo: "erro", texto: "Código inválido ou expirado." });
-              else nav({ to: "/conta" });
+              if (error) { falhaLogin(); setMsg({ tipo: "erro", texto: "Código inválido ou expirado." }); }
+              else { limparFalhas(); nav({ to: "/conta" }); }
             }} className="rounded-md bg-secondary px-3 py-1.5 font-medium hover:bg-accent disabled:opacity-50">Validar</button>
           </div>
         </div>

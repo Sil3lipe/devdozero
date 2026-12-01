@@ -27,15 +27,50 @@ function decodificar(s: string) {
   const t = document.createElement("textarea"); t.innerHTML = s; return t.value;
 }
 
-// Remove scripts/handlers do HTML vindo do fórum antes de exibir
+// Sanitizador por allowlist estrita: reconstrói apenas nós seguros (imune a mXSS e javascript:)
+const TAGS_SEGURAS = new Set(["P", "PRE", "CODE", "UL", "OL", "LI", "STRONG", "EM", "B", "I", "BR", "BLOCKQUOTE", "H1", "H2", "H3", "H4", "A"]);
+
+function urlHttpsSegura(raw: string, apenasStack = false): string | null {
+  try {
+    const u = new URL(raw.trim());
+    if (u.protocol !== "https:") return null;
+    if (apenasStack && !/(^|\.)stackoverflow\.com$/i.test(u.hostname) && !/(^|\.)stackexchange\.com$/i.test(u.hostname)) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+function clonarLimpo(origem: Node, docSaida: Document): Node | null {
+  if (origem.nodeType === Node.TEXT_NODE) return docSaida.createTextNode(origem.textContent ?? "");
+  if (origem.nodeType !== Node.ELEMENT_NODE) return null;
+  const el = origem as Element;
+  const tag = el.tagName.toUpperCase();
+  if (tag === "SCRIPT" || tag === "STYLE" || tag === "IFRAME" || tag === "OBJECT" || tag === "EMBED" || tag === "SVG" || tag === "MATH") return null;
+  const destino = TAGS_SEGURAS.has(tag) ? docSaida.createElement(tag.toLowerCase()) : docSaida.createDocumentFragment();
+  if (destino instanceof HTMLAnchorElement) {
+    const href = urlHttpsSegura(el.getAttribute("href") ?? "");
+    if (href) {
+      destino.setAttribute("href", href);
+      destino.setAttribute("target", "_blank");
+      destino.setAttribute("rel", "noopener noreferrer");
+    }
+  }
+  el.childNodes.forEach((filho) => {
+    const limpo = clonarLimpo(filho, docSaida);
+    if (limpo) destino.appendChild(limpo);
+  });
+  return destino;
+}
+
 function limpar(html: string) {
   const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll("script,iframe,style,object,embed").forEach((e) => e.remove());
-  doc.querySelectorAll("*").forEach((el) => [...el.attributes].forEach((a) => {
-    if (a.name.startsWith("on") || ((a.name === "href" || a.name === "src") && /^\s*(javascript|data|vbscript):/i.test(a.value))) el.removeAttribute(a.name);
-  }));
-  doc.querySelectorAll("a").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
-  return doc.body.innerHTML;
+  const saida = document.implementation.createHTMLDocument("");
+  doc.body.childNodes.forEach((n) => {
+    const limpo = clonarLimpo(n, saida);
+    if (limpo) saida.body.appendChild(limpo);
+  });
+  return saida.body.innerHTML;
 }
 
 export function abrirTiraDuvidas(pergunta: string) {
@@ -106,9 +141,11 @@ export function TiraDuvidas() {
                   {aberta === r.id && (
                     <div className="border-t p-3">
                       <div className="resposta-forum text-sm" dangerouslySetInnerHTML={{ __html: limpar(r.corpo) }} />
-                      <a href={r.link} target="_blank" rel="noopener" className="mt-3 inline-block text-xs underline">
-                        Ver discussão completa em {r.site === "stackoverflow" ? "Stack Overflow" : "Stack Overflow em Português"} ↗
-                      </a>
+                      {urlHttpsSegura(r.link, true) && (
+                        <a href={urlHttpsSegura(r.link, true)!} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-xs underline">
+                          Ver discussão completa em {r.site === "stackoverflow" ? "Stack Overflow" : "Stack Overflow em Português"} ↗
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>

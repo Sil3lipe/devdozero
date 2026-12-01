@@ -7,8 +7,20 @@ import { Playground } from "@/components/Playground";
 
 const LINKS_KEY = "devdozero:projetos-links";
 
+const RE_REPO = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/i;
+const RE_DEMO = /^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i;
+
 export function lerLinksProjetos(): Record<string, { repo?: string; demo?: string }> {
-  try { return JSON.parse(localStorage.getItem(LINKS_KEY) ?? "{}"); } catch { return {}; }
+  try {
+    const cru = JSON.parse(localStorage.getItem(LINKS_KEY) ?? "{}") as Record<string, { repo?: unknown; demo?: unknown }>;
+    const limpo: Record<string, { repo?: string; demo?: string }> = {};
+    for (const [k, v] of Object.entries(cru)) {
+      const r = typeof v?.repo === "string" && RE_REPO.test(v.repo) ? v.repo : undefined;
+      const d = typeof v?.demo === "string" && RE_DEMO.test(v.demo) ? v.demo : undefined;
+      if (r || d) limpo[k] = { ...(r ? { repo: r } : {}), ...(d ? { demo: d } : {}) };
+    }
+    return limpo;
+  } catch { return {}; }
 }
 
 export const Route = createFileRoute("/projetos/$slug")({
@@ -49,8 +61,8 @@ function ProjetoPage() {
   const salvarLinks = (e: React.FormEvent) => {
     e.preventDefault();
     const r = repo.trim(), d = demo.trim();
-    if ((r && !/^https:\/\/github\.com\/.+/i.test(r)) || (d && !/^https?:\/\/.+/i.test(d))) {
-      setMsgLink("Informe URLs válidas (repositório em https://github.com/... e site com https://).");
+    if ((r && !RE_REPO.test(r)) || (d && !RE_DEMO.test(d))) {
+      setMsgLink("Informe URLs seguras com https:// (repositório em https://github.com/usuario/repo).");
       return;
     }
     const todos = lerLinksProjetos();
@@ -118,8 +130,8 @@ function ProjetoPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground">Salvar links</button>
-          {repo && <a href={repo} target="_blank" rel="noopener noreferrer" className="text-xs underline">Abrir repositório ↗</a>}
-          {demo && <a href={demo} target="_blank" rel="noopener noreferrer" className="text-xs underline">Ver online ↗</a>}
+          {RE_REPO.test(repo.trim()) && <a href={repo.trim()} target="_blank" rel="noopener noreferrer" className="text-xs underline">Abrir repositório ↗</a>}
+          {RE_DEMO.test(demo.trim()) && <a href={demo.trim()} target="_blank" rel="noopener noreferrer" className="text-xs underline">Ver online ↗</a>}
           {msgLink && <span className="text-xs text-muted-foreground">{msgLink}</span>}
         </div>
       </form>

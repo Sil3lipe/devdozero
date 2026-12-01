@@ -153,7 +153,6 @@ function Conta() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button onClick={exportar} className="rounded-md border px-4 py-2 text-sm hover:bg-secondary">Baixar meus dados</button>
           <Link to="/privacidade" className="rounded-md border px-4 py-2 text-sm hover:bg-secondary">Política de privacidade</Link>
-          <Link to="/admin" className="rounded-md border px-4 py-2 text-sm hover:bg-secondary">Painel Admin</Link>
         </div>
         <div className="mt-6 rounded-lg border border-destructive p-4">
           <p className="font-medium">Excluir minha conta</p>
