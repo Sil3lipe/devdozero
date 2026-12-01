@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AssinarRouteImport } from './routes/assinar'
 import { Route as ContaRouteImport } from './routes/conta'
 import { Route as DesafiosRouteImport } from './routes/desafios'
 import { Route as EntrarRouteImport } from './routes/entrar'
@@ -30,6 +31,11 @@ const IndexRoute = IndexRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssinarRoute = AssinarRouteImport.update({
+  id: '/assinar',
+  path: '/assinar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContaRoute = ContaRouteImport.update({
@@ -86,6 +92,7 @@ const TrilhasIdRoute = TrilhasIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/assinar': typeof AssinarRoute
   '/conta': typeof ContaRoute
   '/desafios': typeof DesafiosRoute
   '/entrar': typeof EntrarRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/assinar': typeof AssinarRoute
   '/conta': typeof ContaRoute
   '/desafios': typeof DesafiosRoute
   '/entrar': typeof EntrarRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/assinar': typeof AssinarRoute
   '/conta': typeof ContaRoute
   '/desafios': typeof DesafiosRoute
   '/entrar': typeof EntrarRoute
@@ -131,6 +140,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/assinar'
     | '/conta'
     | '/desafios'
     | '/entrar'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/assinar'
     | '/conta'
     | '/desafios'
     | '/entrar'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/assinar'
     | '/conta'
     | '/desafios'
     | '/entrar'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  AssinarRoute: typeof AssinarRoute
   ContaRoute: typeof ContaRoute
   DesafiosRoute: typeof DesafiosRoute
   EntrarRoute: typeof EntrarRoute
@@ -200,6 +213,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assinar': {
+      id: '/assinar'
+      path: '/assinar'
+      fullPath: '/assinar'
+      preLoaderRoute: typeof AssinarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conta': {
@@ -278,6 +298,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  AssinarRoute: AssinarRoute,
   ContaRoute: ContaRoute,
   DesafiosRoute: DesafiosRoute,
   EntrarRoute: EntrarRoute,

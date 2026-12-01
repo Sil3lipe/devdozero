@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useProgresso } from "@/lib/progresso";
-import { obterDadosAdmin } from "@/lib/admin.functions";
+import { definirAcessoAluno, obterDadosAdmin } from "@/lib/admin.functions";
 import { trilhas, totalLicoes } from "@/data/trilhas";
 import { desafios } from "@/data/desafios";
 import { projetos } from "@/data/projetos";
@@ -22,13 +22,18 @@ type RespostaAdmin = Awaited<ReturnType<typeof obterDadosAdmin>>;
 function AdminPage() {
   const { usuario } = useProgresso();
   const buscar = useServerFn(obterDadosAdmin);
+  const alterarAcesso = useServerFn(definirAcessoAluno);
   const [dados, setDados] = useState<RespostaAdmin | null>(null);
   const [carregando, setCarregando] = useState(false);
 
-  useEffect(() => {
-    if (!usuario) return;
+  const recarregar = () => {
     setCarregando(true);
     buscar().then(setDados).catch(() => setDados(null)).finally(() => setCarregando(false));
+  };
+
+  useEffect(() => {
+    if (!usuario) return;
+    recarregar();
   }, [usuario]);
 
   if (!usuario) {
@@ -89,7 +94,7 @@ function AdminPage() {
             <div className="mt-3 overflow-x-auto rounded-xl border bg-card">
               <table className="w-full text-left text-sm">
                 <thead className="border-b bg-secondary/50 font-mono text-xs uppercase">
-                  <tr><th className="p-3">Nome</th><th className="p-3">E-mail</th><th className="p-3">Telefone</th><th className="p-3">Cadastro</th></tr>
+                  <tr><th className="p-3">Nome</th><th className="p-3">E-mail</th><th className="p-3">Telefone</th><th className="p-3">Curso</th><th className="p-3">Cadastro</th></tr>
                 </thead>
                 <tbody className="divide-y">
                   {dados.perfis.map((p) => (
@@ -97,6 +102,12 @@ function AdminPage() {
                       <td className="p-3 font-medium">{p.nome || "—"}</td>
                       <td className="p-3">{p.email}</td>
                       <td className="p-3 font-mono text-xs">{p.telefone || "—"}</td>
+                      <td className="p-3">
+                        <button onClick={async () => { await alterarAcesso({ data: { userId: p.id, premium: !p.premium } }); recarregar(); }}
+                          className={`rounded px-2.5 py-1 text-xs font-medium ${p.premium ? "bg-success text-primary-foreground" : "border hover:bg-secondary"}`}>
+                          {p.premium ? "✓ Liberado" : "Liberar"}
+                        </button>
+                      </td>
                       <td className="p-3 font-mono text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString("pt-BR")}</td>
                     </tr>
                   ))}

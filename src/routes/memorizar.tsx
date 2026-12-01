@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { referencias, type Item } from "@/data/referencia";
 import { useProgresso } from "@/lib/progresso";
@@ -19,12 +19,20 @@ type Deck = "html" | "css" | "js";
 const embaralhar = <T,>(a: T[]) => [...a].sort(() => Math.random() - 0.5);
 
 function Memorizar() {
+  const { liberado, usuario } = useProgresso();
   const [deck, setDeck] = useState<Deck>("html");
   const [modo, setModo] = useState<"cards" | "quiz">("cards");
+  const baseItens = liberado ? referencias[deck] : referencias[deck].slice(0, 5);
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="text-4xl font-bold">Memorizar</h1>
       <p className="mt-2 text-muted-foreground">Repita até virar reflexo. Cartas que você erra voltam mais cedo.</p>
+      {!liberado && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-xs">
+          <span>🔒 Modo demonstração (5 cartões por deck). Desbloqueie todos os {referencias[deck].length} cartões!</span>
+          <Link to={usuario ? "/assinar" : "/entrar"} className="rounded bg-primary px-3 py-1.5 font-medium text-primary-foreground">Liberar tudo →</Link>
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-2">
         {(["html", "css", "js"] as Deck[]).map((d) => (
           <button key={d} onClick={() => setDeck(d)} className={`rounded-md px-4 py-2 font-mono text-sm uppercase ${deck === d ? "bg-primary text-primary-foreground" : "border"}`}>{d}</button>
@@ -33,7 +41,7 @@ function Memorizar() {
         <button onClick={() => setModo("cards")} className={`rounded-md px-4 py-2 text-sm ${modo === "cards" ? "bg-secondary font-medium" : ""}`}>Flashcards</button>
         <button onClick={() => setModo("quiz")} className={`rounded-md px-4 py-2 text-sm ${modo === "quiz" ? "bg-secondary font-medium" : ""}`}>Quiz</button>
       </div>
-      {modo === "cards" ? <Flashcards key={deck} deck={deck} itens={referencias[deck]} /> : <Quiz key={deck} itens={referencias[deck]} />}
+      {modo === "cards" ? <Flashcards key={deck + String(liberado)} deck={deck} itens={baseItens} /> : <Quiz key={deck + String(liberado)} itens={baseItens} />}
     </main>
   );
 }

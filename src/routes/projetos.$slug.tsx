@@ -1,7 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getProjeto, projetos } from "@/data/projetos";
+import { useServerFn } from "@tanstack/react-start";
+import { getProjeto, projetos, type Projeto } from "@/data/projetos";
 import { useProgresso } from "@/lib/progresso";
+import { obterProjetoCompleto } from "@/lib/curso.functions";
 import { abrirTiraDuvidas } from "@/components/TiraDuvidas";
 import { Playground } from "@/components/Playground";
 
@@ -42,8 +44,12 @@ export const Route = createFileRoute("/projetos/$slug")({
 
 function ProjetoPage() {
   const { slug } = Route.useLoaderData();
-  const p = getProjeto(slug)!;
-  const { feita, alternar } = useProgresso();
+  const base = getProjeto(slug)!;
+  const { feita, alternar, usuario, liberado } = useProgresso();
+  const buscarProjeto = useServerFn(obterProjetoCompleto);
+  const [remoto, setRemoto] = useState<Projeto | null>(null);
+  const p = base.n === 1 ? base : (remoto ?? base);
+  const trancado = base.n > 1 && (!usuario || !liberado || !remoto);
   const prox = projetos[p.n];
   const pid = "proj-" + p.slug;
   const [verEditor, setVerEditor] = useState(false);
@@ -52,11 +58,16 @@ function ProjetoPage() {
   const [msgLink, setMsgLink] = useState("");
 
   useEffect(() => {
-    const atual = lerLinksProjetos()[p.slug];
+    const atual = lerLinksProjetos()[base.slug];
     setRepo(atual?.repo ?? "");
     setDemo(atual?.demo ?? "");
     setMsgLink("");
-  }, [p.slug]);
+    if (base.n > 1 && usuario && liberado) {
+      buscarProjeto({ data: { slug: base.slug } }).then((r) => setRemoto(r.status === "ok" ? r.projeto : null)).catch(() => setRemoto(null));
+    } else {
+      setRemoto(null);
+    }
+  }, [base.slug, base.n, usuario, liberado]);
 
   const salvarLinks = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,29 +108,41 @@ function ProjetoPage() {
       )}
 
       <h2 className="mt-10 text-2xl font-bold">Guia passo a passo</h2>
-      <p className="text-sm text-muted-foreground">Tente sozinho primeiro. Abra um passo só quando travar.</p>
-      <ol className="mt-4 space-y-2">
-        {p.guia.map((g, i) => {
-          const id = `${pid}-p${i}`;
-          return (
-            <li key={id}>
-              <details className="group rounded-lg border bg-card">
-                <summary className="flex cursor-pointer items-center gap-3 p-4">
-                  <button onClick={(e) => { e.preventDefault(); alternar(id); }} aria-label="Marcar passo"
-                    className={`flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${feita(id) ? "border-success bg-success text-primary-foreground" : ""}`}>
-                    {feita(id) ? "✓" : i + 1}
-                  </button>
-                  <span className="font-medium">{g.titulo}</span>
-                </summary>
-                <div className="border-t px-4 py-3 text-sm">
-                  <p>{g.detalhe}</p>
-                  <button onClick={() => abrirTiraDuvidas(`${g.titulo} ${p.stack.at(-1)}`)} className="mt-3 rounded-md border px-3 py-1.5 text-xs hover:bg-secondary">Ainda preso? Perguntar ao tira-dúvidas</button>
-                </div>
-              </details>
-            </li>
-          );
-        })}
-      </ol>
+      {trancado ? (
+        <div className="mt-4 rounded-xl border bg-card p-6 text-center">
+          <p className="text-lg font-bold">🔒 Guia passo a passo exclusivo do Curso Completo</p>
+          <p className="mt-1 text-sm text-muted-foreground">Desbloqueie o guia detalhado dos 100 projetos de portfólio.</p>
+          <Link to={usuario ? "/assinar" : "/entrar"} className="mt-4 inline-block rounded-md bg-primary px-5 py-2.5 text-xs font-medium text-primary-foreground">
+            {usuario ? "Liberar Curso Completo →" : "Entrar para desbloquear →"}
+          </Link>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">Tente sozinho primeiro. Abra um passo só quando travar.</p>
+          <ol className="mt-4 space-y-2">
+            {p.guia.map((g, i) => {
+              const id = `${pid}-p${i}`;
+              return (
+                <li key={id}>
+                  <details className="group rounded-lg border bg-card">
+                    <summary className="flex cursor-pointer items-center gap-3 p-4">
+                      <button onClick={(e) => { e.preventDefault(); alternar(id); }} aria-label="Marcar passo"
+                        className={`flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${feita(id) ? "border-success bg-success text-primary-foreground" : ""}`}>
+                        {feita(id) ? "✓" : i + 1}
+                      </button>
+                      <span className="font-medium">{g.titulo}</span>
+                    </summary>
+                    <div className="border-t px-4 py-3 text-sm">
+                      <p>{g.detalhe}</p>
+                      <button onClick={() => abrirTiraDuvidas(`${g.titulo} ${p.stack.at(-1)}`)} className="mt-3 rounded-md border px-3 py-1.5 text-xs hover:bg-secondary">Ainda preso? Perguntar ao tira-dúvidas</button>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
 
       <form onSubmit={salvarLinks} className="mt-10 rounded-xl border bg-card p-5 space-y-3">
         <h2 className="font-bold">Sua entrega no GitHub</h2>

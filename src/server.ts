@@ -80,6 +80,29 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const bloqueio = escudo(request);
     if (bloqueio) return comSeguranca(bloqueio);
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/api/webhook/stripe") {
+      try {
+        const segredo = process.env["STRIPE_WEBHOOK_SECRET"] ?? "";
+        const corpo = await request.text();
+        const { validarAssinaturaStripe } = await import("./server/acesso");
+        if (!validarAssinaturaStripe(corpo, request.headers.get("stripe-signature"), segredo)) {
+          return comSeguranca(new Response("Invalid signature", { status: 400 }));
+        }
+        const evento = JSON.parse(corpo) as { type?: string; data?: { object?: { client_reference_id?: string; payment_status?: string } } };
+        const userId = evento.data?.object?.client_reference_id;
+        if (evento.type === "checkout.session.completed" && evento.data?.object?.payment_status === "paid" && userId && /^[0-9a-f-]{36}$/i.test(userId)) {
+          const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+          const atual = await supabaseAdmin.auth.admin.getUserById(userId);
+          await supabaseAdmin.auth.admin.updateUserById(userId, {
+            app_metadata: { ...(atual.data.user?.app_metadata ?? {}), premium: true },
+          });
+        }
+        return comSeguranca(new Response(JSON.stringify({ received: true }), { status: 200, headers: { "content-type": "application/json" } }));
+      } catch {
+        return comSeguranca(new Response("Webhook error", { status: 400 }));
+      }
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

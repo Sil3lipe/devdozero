@@ -26,7 +26,7 @@ const links = [
 ] as const;
 
 export function Cabecalho() {
-  const { usuario } = useProgresso();
+  const { usuario, liberado } = useProgresso();
   return (
     <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
@@ -42,6 +42,7 @@ export function Cabecalho() {
           ))}
         </nav>
         <span className="flex items-center gap-1">
+        {!liberado && <Link to="/assinar" className="rounded-md border border-js bg-js/15 px-2.5 py-1.5 text-xs font-bold hover:bg-js/25">Curso Completo</Link>}
         <BotaoTema />
         {usuario ? (
           <span className="flex gap-1">
